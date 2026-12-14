@@ -4,6 +4,10 @@ import AppLayout from "./components/layout/AppLayout.vue";
 
 <template>
   <AppLayout>
-    <RouterView />
+    <RouterView v-slot="{ Component }">
+      <KeepAlive exclude="SitesManagePage">
+        <component :is="Component" />
+      </KeepAlive>
+    </RouterView>
   </AppLayout>
 </template>

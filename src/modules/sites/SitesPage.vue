@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from "vue";
+import { computed, onActivated, onDeactivated, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import {
   Compass,
@@ -8,6 +8,7 @@ import {
   ArrowUpRight,
   Pin,
   RefreshCw,
+  RotateCcw,
   Globe2,
 } from "lucide-vue-next";
 import {
@@ -16,10 +17,14 @@ import {
   selectSites,
   validatePreferences,
   STORAGE_KEY,
+  CATALOG_STORAGE_KEY,
+  parseCatalogSettings,
   ENDPOINT,
+  type CatalogSettings,
   type Preferences,
   type Catalog,
 } from "./sites";
+import examples from "./sites.json";
 import "./sites.css";
 
 const route = useRoute(),
@@ -33,6 +38,8 @@ const error = ref(""),
   notice = ref("");
 const loadError = ref("");
 const failedIcons = ref(new Set<string>());
+const mode = ref<CatalogSettings["mode"]>("remote");
+const modeError = ref("");
 let recoveryRequired = false;
 try {
   const raw = localStorage.getItem(STORAGE_KEY);
@@ -56,6 +63,7 @@ const visible = computed(() =>
 );
 const activeName = computed(
   () =>
+    query.value.trim() ? "全部网站" :
     catalog.value.categories.find((c) => c.id === category.value)?.name ??
     (prefs.value.visitedOnly ? "访问过的" : "全部网站"),
 );
@@ -104,6 +112,10 @@ function pin(id: string) {
   if (save({ ...prefs.value, pinned }))
     notice.value = pinned.includes(id) ? "已置顶网站" : "已取消置顶";
 }
+function resetVisits(id: string) {
+  if (save({ ...prefs.value, visits: { ...prefs.value.visits, [id]: 0 } }))
+    notice.value = "访问次数已重置为 0";
+}
 function hostname(href: string) {
   return new URL(href).hostname;
 }
@@ -113,33 +125,76 @@ function iconUrl(icon: string) {
     : icon;
 }
 let controller: AbortController | undefined;
+let loadedSettings: string | null | undefined;
+function changeMode(event: Event) {
+  const control = event.target as HTMLInputElement;
+  const next = control.checked ? "local" : "remote";
+  try {
+    const settings = parseCatalogSettings(localStorage.getItem(CATALOG_STORAGE_KEY));
+    localStorage.setItem(CATALOG_STORAGE_KEY, JSON.stringify({ ...settings, mode: next }));
+    mode.value = next;
+    void router.replace({ query: { ...route.query, category: undefined } });
+    void refresh();
+  } catch {
+    control.checked = mode.value === "local";
+    modeError.value = "目录模式切换失败，请检查浏览器存储";
+  }
+}
+
 async function refresh() {
-  if (controller) return;
+  controller?.abort();
+  controller = undefined;
   loading.value = true;
   loadError.value = "";
+  modeError.value = "";
   notice.value = "";
+  failedIcons.value = new Set();
   catalog.value = { categories: [], sites: [] };
-  controller = new AbortController();
-  const timer = setTimeout(() => controller?.abort(), 8000);
+  try {
+    const raw = localStorage.getItem(CATALOG_STORAGE_KEY);
+    const settings = parseCatalogSettings(raw);
+    loadedSettings = raw;
+    mode.value = settings.mode;
+    if (settings.mode === "local") {
+      const local = settings.catalog ?? normalizeCatalog(examples.data);
+      catalog.value = {
+        categories: local.categories,
+        sites: local.sites.map((site) => ({ ...site, id: `local:${site.id}` })),
+      };
+      status.value = "正在使用本地目录";
+      loading.value = false;
+      return;
+    }
+  } catch {
+    loadError.value = "无法读取目录设置，请检查浏览器存储或恢复全量备份";
+    loading.value = false;
+    return;
+  }
+  const request = new AbortController();
+  controller = request;
+  const timer = setTimeout(() => request.abort(), 8000);
   try {
     const response = await fetch(ENDPOINT, {
-      signal: controller.signal,
+      signal: request.signal,
       credentials: "omit",
       referrerPolicy: "no-referrer",
     });
     if (!response.ok) throw new Error("加载失败");
     const result = await response.json();
+    if (controller !== request) return;
     if (result.code !== 0) throw new Error("接口返回异常");
     catalog.value = normalizeCatalog(result.data);
-    failedIcons.value = new Set();
     status.value = "已更新在线目录";
   } catch {
+    if (controller !== request) return;
     loadError.value = "网址目录加载失败，请检查网络后重试";
     status.value = "";
   } finally {
     clearTimeout(timer);
-    loading.value = false;
-    controller = undefined;
+    if (controller === request) {
+      loading.value = false;
+      controller = undefined;
+    }
   }
 }
 function onKey(event: KeyboardEvent) {
@@ -156,12 +211,18 @@ function onKey(event: KeyboardEvent) {
     search.value?.blur();
   }
 }
-onMounted(() => {
-  void refresh();
+onActivated(() => {
+  try {
+    if (loading.value || localStorage.getItem(CATALOG_STORAGE_KEY) !== loadedSettings)
+      void refresh();
+  } catch {
+    void refresh();
+  }
   document.addEventListener("keydown", onKey);
 });
-onUnmounted(() => {
+onDeactivated(() => {
   controller?.abort();
+  controller = undefined;
   document.removeEventListener("keydown", onKey);
 });
 </script>
@@ -176,7 +237,17 @@ onUnmounted(() => {
         </div>
         <p class="page-description">好网站，放在顺手的地方</p>
       </div>
+      <div class="sites-actions">
+        <label class="sites-mode">
+          <input type="checkbox" role="switch" aria-label="启用本地模式" :checked="mode === 'local'" @change="changeMode" />
+          {{ mode === "local" ? "本地模式" : "远程模式" }}
+        </label>
+        <RouterLink v-if="mode === 'local'" class="sites-button primary" :to="{ name: 'sites-manage' }">
+          管理本地网址
+        </RouterLink>
+      </div>
     </div>
+    <p v-if="modeError" class="sites-alert" role="alert">{{ modeError }}</p>
     <div v-if="error" class="sites-alert" role="alert">
       {{ error
       }}<button aria-label="关闭错误提示" @click="error = ''">
@@ -306,6 +377,15 @@ onUnmounted(() => {
             ><span class="site-visits"
               >访问 {{ prefs.visits[site.id] ?? 0 }} 次</span
             ><button
+              v-if="(prefs.visits[site.id] ?? 0) > 0"
+              class="site-pin"
+              :aria-label="`重置 ${site.name} 的访问次数为 0`"
+              title="重置访问次数为 0"
+              @click="resetVisits(site.id)"
+            >
+              <RotateCcw :size="14" />
+            </button>
+            <button
               class="site-pin"
               :class="{ active: prefs.pinned.includes(site.id) }"
               :aria-label="`${prefs.pinned.includes(site.id) ? '取消置顶' : '置顶'} ${site.name}`"

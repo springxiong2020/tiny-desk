@@ -4,8 +4,11 @@ import {
   type TodoData,
 } from "../modules/todo/todo";
 import {
+  CATALOG_STORAGE_KEY,
   STORAGE_KEY as SITES_KEY,
+  validateCatalogSettings,
   validatePreferences,
+  type CatalogSettings,
   type Preferences,
 } from "../modules/sites/sites";
 import {
@@ -23,6 +26,7 @@ export interface WorkspaceBackup {
   data: {
     todo: TodoData | null;
     sites: Preferences | null;
+    sitesCatalog?: CatalogSettings | null;
     leetcode: PracticeState | null;
     theme: Theme;
   };
@@ -35,6 +39,7 @@ const entries = [
   ["sites", SITES_KEY],
   ["leetcode", LEETCODE_KEY],
   ["theme", THEME_STORAGE_KEY],
+  ["sitesCatalog", CATALOG_STORAGE_KEY],
 ] as const;
 
 function object(value: unknown): Record<string, unknown> {
@@ -74,6 +79,9 @@ export function validateBackup(input: unknown): WorkspaceBackup {
     data: {
       todo: data.todo === null ? null : validateData(data.todo),
       sites: data.sites === null ? null : validatePreferences(data.sites),
+      ...(Object.hasOwn(data, "sitesCatalog") && {
+        sitesCatalog: data.sitesCatalog === null ? null : validateCatalogSettings(data.sitesCatalog),
+      }),
       leetcode: data.leetcode === null ? null : validateState(data.leetcode),
       theme: data.theme,
     },
@@ -98,6 +106,7 @@ export function createBackup(
     data: {
       todo: read(TODO_KEY),
       sites: read(SITES_KEY),
+      sitesCatalog: read(CATALOG_STORAGE_KEY),
       leetcode: read(LEETCODE_KEY),
       theme,
     },
@@ -109,14 +118,15 @@ export function restoreBackup(
   storage: BackupStorage,
 ): WorkspaceBackup {
   const backup = validateBackup(input);
+  const restoredEntries = entries.filter(([section]) => Object.hasOwn(backup.data, section));
   let previous: (readonly [string, string | null])[];
   try {
-    previous = entries.map(([, key]) => [key, storage.getItem(key)] as const);
+    previous = restoredEntries.map(([, key]) => [key, storage.getItem(key)] as const);
   } catch {
     throw new Error("无法读取当前记录，未导入任何内容。请检查浏览器存储权限");
   }
-  const pending = entries.map(([section, key]) => {
-    const value = backup.data[section];
+  const pending = restoredEntries.map(([section, key]) => {
+    const value = backup.data[section] ?? null;
     return [
       key,
       value === null

@@ -1,3 +1,4 @@
+export const ENDPOINT = "https://api.springxiong.cn/self-hub/mine/websites";
 export interface Category {
   id: string;
   name: string;
@@ -22,8 +23,27 @@ export interface Preferences {
   dark: boolean;
 }
 export const STORAGE_KEY = "tiny-desk:sites:v1";
-export const ENDPOINT =
-  "https://api.springxiong.cn/self-hub/open/mine/websites";
+export const CATALOG_STORAGE_KEY = "tiny-desk:sites-catalog:v1";
+export interface CatalogSettings {
+  mode: "local" | "remote";
+  catalog: Catalog | null;
+}
+
+export function validateCatalogSettings(input: unknown): CatalogSettings {
+  const data = object(input);
+  if (data.mode !== "local" && data.mode !== "remote")
+    throw new Error("目录模式无效");
+  return {
+    mode: data.mode,
+    catalog: data.catalog === null ? null : normalizeCatalog(data.catalog),
+  };
+}
+
+export function parseCatalogSettings(raw: string | null): CatalogSettings {
+  return raw === null
+    ? { mode: "remote", catalog: null }
+    : validateCatalogSettings(JSON.parse(raw));
+}
 export const defaults = (): Preferences => ({
   version: 1,
   visits: {},
@@ -77,10 +97,7 @@ export function normalizeCatalog(input: unknown): Catalog {
     if (!href || !name || !categories.some((c) => c.id === category))
       throw new Error("网站地址或分类无效");
     const rawIcon = text(s.icon);
-    const icon =
-      rawIcon.startsWith("./favicon/") && /^\.\/favicon\/[\w.-]+$/.test(rawIcon)
-        ? `sites/${rawIcon.slice(2)}`
-        : safeUrl(rawIcon);
+    const icon = normalizeIcon(rawIcon);
     return {
       id: identity(s.id),
       name,
@@ -93,6 +110,12 @@ export function normalizeCatalog(input: unknown): Catalog {
   if (new Set(sites.map((s) => s.id)).size !== sites.length)
     throw new Error("网站标识重复");
   return { categories, sites };
+}
+export function normalizeIcon(value: string): string {
+  const bundled = /^(?:\.\/|sites\/)favicon\/([\w.-]+)$/.exec(value);
+  return bundled && ![".", ".."].includes(bundled[1]!)
+    ? `sites/favicon/${bundled[1]}`
+    : safeUrl(value);
 }
 export function validatePreferences(input: unknown): Preferences {
   const data = object(input),
@@ -137,8 +160,8 @@ export function selectSites(
   return catalog.sites
     .filter(
       (s) =>
-        (category === "all" || s.category === category) &&
-        (category !== "all" ||
+        (!!keyword || category === "all" || s.category === category) &&
+        (!!keyword || category !== "all" ||
           !prefs.visitedOnly ||
           (prefs.visits[s.id] ?? 0) > 0) &&
         (!keyword ||

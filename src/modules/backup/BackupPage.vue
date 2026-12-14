@@ -169,6 +169,15 @@ function confirmImport() {
               }}
             </li>
             <li>
+              网址目录：{{
+                importing.data.sitesCatalog === undefined
+                  ? "旧版备份未包含目录，保留当前目录和模式"
+                  : importing.data.sitesCatalog
+                    ? `${importing.data.sitesCatalog.mode === "local" ? "本地模式" : "远程模式"}，${importing.data.sitesCatalog.catalog ? `${importing.data.sitesCatalog.catalog.categories.length} 个分类、${importing.data.sitesCatalog.catalog.sites.length} 个网址` : "本地目录使用示例数据"}`
+                    : "恢复为远程模式，清空自定义本地目录"
+              }}
+            </li>
+            <li>
               刷题：{{
                 importing.data.leetcode
                   ? `第 ${importing.data.leetcode.round} 轮，已完成 ${Object.values(importing.data.leetcode.records).filter((record) => record.completed).length} 道题`

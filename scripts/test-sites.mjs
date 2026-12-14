@@ -18,6 +18,7 @@ const sandbox = { exports: {}, URL };
 vm.runInNewContext(outputText, sandbox);
 const {
   normalizeCatalog,
+  parseCatalogSettings,
   defaults,
   selectSites,
   validatePreferences,
@@ -47,6 +48,19 @@ const sample = normalizeCatalog({
   ],
 });
 assert.equal(normalizeCatalog({ categories: [], sites: [] }).sites.length, 0);
+assert.equal(parseCatalogSettings(null).mode, "remote");
+const examples = JSON.parse(fs.readFileSync(new URL("../src/modules/sites/sites.json", import.meta.url), "utf8"));
+const localCatalog = normalizeCatalog(examples.data);
+localCatalog.sites[0].icon = normalizeCatalog({
+  categories: localCatalog.categories,
+  sites: [{ ...localCatalog.sites[0], icon: "./favicon/sample.png" }],
+}).sites[0].icon;
+const savedCatalog = parseCatalogSettings(JSON.stringify({ mode: "local", catalog: localCatalog }));
+assert.equal(savedCatalog.mode, "local");
+assert.equal(savedCatalog.catalog.sites[0].icon, "sites/favicon/sample.png");
+assert.equal(parseCatalogSettings('{"mode":"local","catalog":{"categories":[],"sites":[]}}').catalog.sites.length, 0);
+assert.throws(() => parseCatalogSettings('{"mode":"invalid","catalog":null}'));
+assert.throws(() => parseCatalogSettings('{"mode":"local","catalog":{}}'));
 const prefs = defaults();
 assert.deepEqual(
   Array.from(selectSites(sample, prefs, "all", ""), (s) => s.id),
@@ -64,6 +78,20 @@ assert.equal(selectSites(sample, prefs, "all", "框架")[0].id, "1");
 assert.equal(selectSites(sample, prefs, "all", "AI ASSISTANT")[0].id, "2");
 prefs.visitedOnly = true;
 assert.equal(selectSites(sample, prefs, "all", "").length, 2);
+assert.deepEqual(
+  Array.from(selectSites(sample, prefs, "all", "vue"), (s) => s.id),
+  ["1"],
+);
+assert.deepEqual(
+  Array.from(selectSites(sample, prefs, "ai", "框架"), (s) => s.id),
+  ["1"],
+);
+assert.deepEqual(
+  Array.from(selectSites(sample, prefs, "dev", "chatgpt.com"), (s) => s.id),
+  ["2"],
+);
+assert.equal(selectSites(sample, prefs, "all", "   ").length, 2);
+assert.equal(prefs.visitedOnly, true);
 assert.equal(selectSites(sample, prefs, "dev", "").length, 2); // old filter only applies to all
 assert.equal(selectSites(sample, prefs, "all", "not-found").length, 0);
 assert.equal(

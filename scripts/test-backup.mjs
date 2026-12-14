@@ -12,6 +12,7 @@ function load(file) {
   if (cache.has(file)) return cache.get(file);
   const box = {
     exports: {},
+    URL,
     window: { matchMedia: () => ({ matches: false }) },
     document: { documentElement: { dataset: {} }, querySelector: () => null },
     localStorage: { getItem: () => null },
@@ -37,7 +38,7 @@ const { createBackup, validateBackup, restoreBackup } = load(
 const { STORAGE_KEY: todoKey, defaults } = load(
   path.join(app, "../modules/todo/todo.ts"),
 );
-const { STORAGE_KEY: sitesKey } = load(
+const { STORAGE_KEY: sitesKey, CATALOG_STORAGE_KEY: sitesCatalogKey } = load(
   path.join(app, "../modules/sites/sites.ts"),
 );
 const { STORAGE_KEY: leetcodeKey } = load(
@@ -47,6 +48,7 @@ const { THEME_STORAGE_KEY: themeKey } = load(path.join(app, "theme.ts"));
 const key = {
   todo: todoKey,
   sites: sitesKey,
+  sitesCatalog: sitesCatalogKey,
   leetcode: leetcodeKey,
   theme: themeKey,
 };
@@ -108,13 +110,27 @@ source.setItem(
   }),
 );
 source.setItem(key.theme, "dark");
+source.setItem(key.sitesCatalog, JSON.stringify({
+  mode: "local",
+  catalog: {
+    categories: [{ id: "dev", name: "开发" }],
+    sites: [{
+      id: "local-1",
+      name: "Vue",
+      href: "https://vuejs.org/",
+      category: "dev",
+      description: "",
+      icon: "",
+    }],
+  },
+}));
 source.setItem("unrelated", "leave me alone");
 const backup = createBackup(source, "dark", "1.0.0");
 const serialized = JSON.stringify(backup);
 const target = new MemoryStorage();
 target.setItem("unrelated", "keep this");
 restoreBackup(JSON.parse(serialized), target);
-for (const name of [key.todo, key.sites, key.leetcode])
+for (const name of [key.todo, key.sites, key.sitesCatalog, key.leetcode])
   assert.deepEqual(
     JSON.parse(target.getItem(name)),
     JSON.parse(source.getItem(name)),
@@ -126,11 +142,16 @@ assert.equal(
   serialized,
 );
 
+const legacyBackup = JSON.parse(serialized);
+delete legacyBackup.data.sitesCatalog;
+restoreBackup(legacyBackup, target);
+assert.equal(target.getItem(key.sitesCatalog), source.getItem(key.sitesCatalog));
+
 // Unused tools stay absent, rather than creating artificial tasks or a question order.
 const empty = createBackup(new MemoryStorage(), "light", "1.0.0");
 assert.equal(empty.data.todo, null);
 restoreBackup(empty, target);
-for (const name of [key.todo, key.sites, key.leetcode])
+for (const name of [key.todo, key.sites, key.sitesCatalog, key.leetcode])
   assert.equal(target.getItem(name), null);
 assert.equal(target.getItem(key.theme), "light");
 assert.equal(target.getItem("unrelated"), "keep this");
@@ -160,6 +181,9 @@ for (const modify of [
     b.data.sites.visits.site1 = -1;
   },
   (b) => {
+    b.data.sitesCatalog.catalog.sites[0].category = "missing";
+  },
+  (b) => {
     b.data.leetcode.order = [1];
   },
 ]) {
@@ -172,7 +196,7 @@ assert.throws(() => validateBackup(taskData));
 assert.throws(() => validateBackup(null));
 
 // Every possible write failure must restore exact original strings, including null keys.
-for (const failAt of [1, 2, 3, 4]) {
+for (const failAt of [1, 2, 3, 4, 5]) {
   const storage = new MemoryStorage();
   storage.data.set(key.todo, "original formatting is preserved");
   storage.data.set(key.theme, "light");

@@ -1,4 +1,5 @@
 import { CheckCheck, Compass, CodeXml } from "lucide-vue-next";
+import { CATALOG_STORAGE_KEY, parseCatalogSettings } from "../modules/sites/sites";
 import {
   createRouter,
   createWebHashHistory,
@@ -70,6 +71,21 @@ export const router = createRouter({
       meta: { title: "工作台" },
     },
     ...toolRoutes,
+    {
+      path: "/sites/manage",
+      name: "sites-manage",
+      component: () => import("../modules/sites/SitesManagePage.vue"),
+      meta: { title: "管理本地网址" },
+      beforeEnter: () => {
+        try {
+          if (parseCatalogSettings(localStorage.getItem(CATALOG_STORAGE_KEY)).mode === "local")
+            return true;
+        } catch {
+          // The navigation page reports storage errors.
+        }
+        return { name: "sites" };
+      },
+    },
     {
       path: "/backup",
       component: () => import("../modules/backup/BackupPage.vue"),

@@ -17,7 +17,16 @@ const appVersion = __APP_VERSION__;
         ></span
       >
       <div class="footer-meta">
-        <span>TinyDesk <span class="version">v{{ appVersion }}</span></span>
+        <span>
+          <a
+            href="https://github.com/springxiong2020/tiny-desk"
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="小桌的 GitHub 链接"
+            >TinyDesk</a
+          >
+          <span class="version">&nbsp;v{{ appVersion }}</span></span
+        >
       </div>
     </div>
   </footer>

@@ -442,8 +442,12 @@
   font-size: 13px;
   line-height: 1.9;
 }
+html:has(.todo-dialog:modal),
+body:has(.todo-dialog:modal) {
+  overflow: hidden;
+}
 .todo-dialog {
-  width: min(540px, calc(100% - 32px));
+  width: min(720px, calc(100% - 32px));
   max-height: 85dvh;
   border: 1px solid var(--border);
   border-radius: 14px;
@@ -451,6 +455,7 @@
   color: var(--ink);
   padding: 26px;
   overflow: auto;
+  overscroll-behavior: contain;
   box-shadow: 0 20px 70px var(--shadow);
 }
 .todo-dialog::backdrop {

@@ -1,0 +1,88 @@
+{
+    "code": 0,
+    "data": {
+        "categories": [
+            {
+                "label": "人工智能",
+                "value": "ai",
+                "extend": "fa-robot"
+            },
+            {
+                "label": "效率办公",
+                "value": "productivity",
+                "extend": "fa-briefcase"
+            },
+            {
+                "label": "技术社区",
+                "value": "community",
+                "extend": "fa-users"
+            },
+            {
+                "label": "实用工具",
+                "value": "utility",
+                "extend": "fa-code"
+            },
+            {
+                "label": "开发文档",
+                "value": "doc",
+                "extend": "fa-book-open"
+            },
+            {
+                "label": "设计素材",
+                "value": "design",
+                "extend": "fa-palette"
+            }
+        ],
+        "sites": [
+            {
+                "id": 99999,
+                "name": "千问",
+                "title": "千问-阿里 AI 助手",
+                "href": "https://www.qianwen.com/",
+                "icon": "https://img.springxiong.cn/2026/05/36e743afe61dbb5ee52994c280e84aac.png",
+                "category": "ai"
+            },
+            {
+                "id": 99998,
+                "name": "JSON",
+                "title": "JSON在线解析格式化验证 - JSON.cn",
+                "href": "https://www.json.cn/?fullscreen",
+                "icon": "https://img.springxiong.cn/2026/05/73abdbe6f011f89cfa85447d8810c99e.ico",
+                "category": "utility"
+            },
+            {
+                "id": 99997,
+                "name": "阿里图标库",
+                "title": "iconfont-阿里巴巴矢量图标库",
+                "href": "https://www.iconfont.cn/",
+                "icon": "https://img.springxiong.cn/2026/05/fc31f3484833b7dced1fcd354952baf6.png",
+                "category": "design"
+            },
+            {
+                "id": 99996,
+                "name": "GitHub",
+                "title": "GitHub · Change is constant. GitHub keeps you ahead. · GitHub",
+                "href": "https://github.com/springxiong2020",
+                "icon": "https://img.springxiong.cn/2026/05/add78df254e48b8d9d360c091cdec7d0.png",
+                "category": "community"
+            },
+            {
+                "id": 99995,
+                "name": "语雀",
+                "title": "语雀，优秀的文档和知识库工具",
+                "href": "https://www.yuque.com/",
+                "icon": "https://img.springxiong.cn/2026/05/143932c4d87af62e01137b5e20a1cc38.png",
+                "category": "productivity"
+            },
+            {
+                "id": 99994,
+                "name": "Spring",
+                "title": "Spring makes programming Java quicker, easier, and safer for everybody",
+                "href": "https://spring.io",
+                "icon": "https://img.springxiong.cn/2026/09/fa47b04210fea1291910af72e51efe31.png",
+                "category": "doc"
+            }
+        ]
+    },
+    "msg": "成功"
+}

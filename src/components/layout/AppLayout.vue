@@ -8,6 +8,24 @@ import AppFooter from "./AppFooter.vue";
 const route = useRoute();
 // 宽屏侧栏常驻；窄屏侧栏改为抽屉，menuOpen 只控制抽屉是否展开。
 const menuOpen = ref(false);
+// 桌面端侧栏可折叠为仅图标模式，并在本地记住上次状态。
+const SIDEBAR_COLLAPSED_KEY = "tiny-desk:sidebar-collapsed:v1";
+function readCollapsed() {
+  try {
+    return localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+const collapsed = ref(readCollapsed());
+function toggleCollapse() {
+  collapsed.value = !collapsed.value;
+  try {
+    localStorage.setItem(SIDEBAR_COLLAPSED_KEY, collapsed.value ? "1" : "0");
+  } catch {
+    /* The collapsed state still works for the current session. */
+  }
+}
 // 与 main.css 中的响应式断点保持一致，初次渲染就使用正确的屏幕状态。
 const media = window.matchMedia("(max-width: 960px)");
 const narrow = ref(media.matches);
@@ -84,7 +102,7 @@ watch(
 <template>
   <!-- 键盘用户可直接跳过导航；main 的 tabindex="-1" 允许聚焦但不参与 Tab 顺序。 -->
   <a class="skip-link" href="#main-content">跳至内容</a>
-  <div class="app-shell">
+  <div class="app-shell" :class="{ 'sidebar-collapsed': collapsed }">
     <!-- 遮罩覆盖背景内容，点击可关闭抽屉。 -->
     <button
       v-if="menuOpen"
@@ -96,7 +114,9 @@ watch(
       ref="sidebar"
       :menu-open="menuOpen"
       :narrow="narrow"
+      :collapsed="collapsed"
       @close="closeMenu"
+      @toggle-collapse="toggleCollapse"
     />
     <!-- 抽屉展开时，inert 禁止背景区域接收点击和焦点，并将其移出无障碍树。 -->
     <div class="main-shell" :inert="narrow && menuOpen">

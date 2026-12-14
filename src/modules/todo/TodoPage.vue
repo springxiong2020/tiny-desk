@@ -144,19 +144,6 @@ function closeTask() {
   dialog.value?.close();
   returnFocus?.focus();
 }
-function closeGroupOnBackdrop(event: MouseEvent) {
-  const element = groupDialog.value;
-  if (!element || event.target !== element) return;
-  // 原生 dialog 的遮罩点击也以 dialog 为目标，通过坐标排除弹框内部留白。
-  const bounds = element.getBoundingClientRect();
-  if (
-    event.clientX < bounds.left ||
-    event.clientX > bounds.right ||
-    event.clientY < bounds.top ||
-    event.clientY > bounds.bottom
-  )
-    element.close();
-}
 function saveTask() {
   const t = {
     ...draft.value,
@@ -485,15 +472,7 @@ onUnmounted(() => document.removeEventListener("keydown", keyboard));
       </section>
     </div>
 
-    <dialog
-      ref="dialog"
-      class="todo-dialog"
-      @click="
-        (e) => {
-          if (e.target === dialog) closeTask();
-        }
-      "
-    >
+    <dialog ref="dialog" class="todo-dialog">
       <form @submit.prevent="saveTask">
         <div class="todo-dialog-heading">
           <h2>{{ editing ? "编辑任务" : "新建任务" }}</h2>
@@ -510,11 +489,16 @@ onUnmounted(() => document.removeEventListener("keydown", keyboard));
         <label
           >任务标题<input
             v-model="draft.title"
+            placeholder="输入任务标题，例如：整理本周工作计划"
             required
             maxlength="300"
             autofocus /></label
         ><label
-          >描述<textarea v-model="draft.description" rows="2"></textarea>
+          >描述<textarea
+            v-model="draft.description"
+            rows="2"
+            placeholder="补充任务内容或完成目标（选填）"
+          ></textarea>
         </label>
         <div class="todo-form-grid">
           <label
@@ -551,7 +535,13 @@ onUnmounted(() => document.removeEventListener("keydown", keyboard));
             </select></label
           >
         </div>
-        <label>备注<textarea v-model="draft.notes" rows="3"></textarea></label>
+        <label
+          >备注<textarea
+            v-model="draft.notes"
+            rows="3"
+            placeholder="记录相关链接、参考资料或注意事项（选填）"
+          ></textarea>
+        </label>
         <p v-if="draft.recurring" class="todo-form-note">
           完成后延续到下一次日期。按月重复时，日期超出下月天数会取该月最后一天
         </p>
@@ -573,7 +563,7 @@ onUnmounted(() => document.removeEventListener("keydown", keyboard));
       </form>
     </dialog>
 
-    <dialog ref="groupDialog" class="todo-dialog" @click="closeGroupOnBackdrop">
+    <dialog ref="groupDialog" class="todo-dialog">
       <div class="todo-dialog-heading">
         <h2>管理分组</h2>
         <button
@@ -611,6 +601,7 @@ onUnmounted(() => document.removeEventListener("keydown", keyboard));
         <label
           >分组名称<input
             v-model="groupDraft.name"
+            placeholder="输入分组名称，例如：工作、学习或生活"
             required
             maxlength="50" /></label
         ><label
